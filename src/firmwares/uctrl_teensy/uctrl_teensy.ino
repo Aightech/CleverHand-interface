@@ -1,5 +1,5 @@
 #define VERSION_MAJOR 3
-#define VERSION_MINOR 0
+#define VERSION_MINOR 1
 #include "clvHd_util.hpp"
 
 uint8_t recv_buff[64];
@@ -40,7 +40,8 @@ loop()
             int ir = 0;
             for(i = 0; i < clvHd.nbModules(); i++)
             {
-                if(mask_id & ((uint32_t)1 << i)) //check if the i-th bit is set
+                //the size of a reply is one byte: the host splits longer reads
+                if((mask_id & ((uint32_t)1 << i)) && n * (ir + 1) <= 255)
                 {
                     //read n bytes starting from reg address of the module i
                     //and store them in vals_buff (send_buff + 9)
@@ -115,9 +116,7 @@ loop()
         case 'm': // Mirror cmd > 'm' | b1 | b2 | b3
         {
             *timestamp = micros();
-            vals_buff[0] = recv_buff[2];
-            vals_buff[1] = recv_buff[3];
-            vals_buff[2] = recv_buff[4];
+            Serial.readBytes((char *)vals_buff, 3);
             *size_buff = 3;
             Serial.write(send_buff, 9 + *size_buff);
             break;

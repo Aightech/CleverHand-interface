@@ -92,38 +92,6 @@ public:
     selectBrd(0x00);
   }
 
-13:55:57.168 -> 1 Addr: 0 Reg: 33
-13:55:57.168 -> 2 Addr: 1 Reg: 33
-13:55:57.168 -> 3 Addr: 3 Reg: 33
-13:55:57.168 -> 4 Addr: 2 Reg: 33
-13:55:57.168 -> 5 Addr: 6 Reg: 33
-13:55:57.168 -> 6 Addr: 7 Reg: 33
-13:55:57.168 -> 7 Addr: 5 Reg: 33
-13:55:57.168 -> 8 Addr: 4 Reg: 33
-13:55:57.168 -> 9 Addr: C Reg: 33
-13:55:57.168 -> 10 Addr: D Reg: 33
-13:55:57.168 -> 11 Addr: F Reg: 33
-13:55:57.168 -> 12 Addr: E Reg: 33
-13:55:57.168 -> 13 Addr: A Reg: 33
-13:55:57.168 -> 14 Addr: B Reg: 33
-13:55:57.168 -> 15 Addr: 8 Reg: 33
-
-
-13:55:58.482 -> 1 Addr: 0 Reg: 33
-13:55:58.482 -> 2 Addr: 1 Reg: 33
-13:55:58.482 -> 3 Addr: 3 Reg: 33
-13:55:58.482 -> 4 Addr: 2 Reg: 33
-13:55:58.482 -> 5 Addr: 6 Reg: 33
-13:55:58.482 -> 6 Addr: 7 Reg: 33
-13:55:58.482 -> 7 Addr: 5 Reg: 33
-13:55:58.482 -> 8 Addr: 4 Reg: 33
-13:55:58.482 -> 9 Addr: C Reg: 33
-13:55:58.482 -> 10 Addr: D Reg: 33
-13:55:58.482 -> 11 Addr: F Reg: 33
-13:55:58.482 -> 12 Addr: E Reg: 33
-13:55:58.482 -> 13 Addr: A Reg: 33
-13:55:58.482 -> 14 Addr: B Reg: 33
-
   /**
      * @brief Write n uint8_t to the reg ad the module coreponding to id.
      *

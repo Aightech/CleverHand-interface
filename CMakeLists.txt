@@ -57,6 +57,7 @@ include(CMakeConfig.cmake)
 project(${EXEC_NAME} VERSION ${PROJECT_VERSION})
 option(BUILD_EXAMPLES "Build examples" OFF)
 option(BUILD_PYTHON "Build python wrapper" OFF)
+option(BUILD_TESTS "Build the protocol tests" OFF)
 
 ###### LIBRARY NAME ######
 set(LIB_NAME ${EXEC_NAME}.${PROJECT_VERSION})
@@ -128,6 +129,12 @@ else() #if not, build the target
   ###### Create the example only if examples are enabled and buildind from the root ######
   # Note: the examples are built based on the main_*.cpp files in the src folder
   include(cmake/BuildExamples.cmake)
+
+  ###### Protocol tests, only when building from the root ######
+  if(BUILD_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    enable_testing()
+    add_subdirectory(tests)
+  endif()
 
   ###### Installing the library ########
   include(cmake/InstallingGeneral.cmake)

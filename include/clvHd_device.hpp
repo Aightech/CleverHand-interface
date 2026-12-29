@@ -16,7 +16,7 @@ class Device : virtual public ESC::CLI
     Device(int verbose = -1) : ESC::CLI(verbose, "ClvHd-Device") {};
     ~Device() {};
 
-    uint8_t
+    int
     initSerial(const char *path,
                int baud = 460800,
                int flags = O_RDWR | O_NOCTTY)
@@ -29,7 +29,7 @@ class Device : virtual public ESC::CLI
         return this->setup();
     };
 
-    uint8_t
+    int
     initWifi()
     {
         if(controller != nullptr)
@@ -46,7 +46,7 @@ class Device : virtual public ESC::CLI
         return this->setup();
     };
 
-    uint8_t
+    int
     setup()
     {
         int nb_modules = controller->setup();

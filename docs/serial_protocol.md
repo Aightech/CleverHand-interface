@@ -5,13 +5,15 @@ Each request from the computer to the controller is a 8 bytes long frame. The fi
 ### Read 'r' request
 Request to read a register from a module attached to the controller. 
 1. 'r': read commad
-2. id : A 32-bits mask indicating which module to address. **Note**: 0b0110 address module 1 and 2
+2. id : A 32-bits mask indicating which module to address. Bit *i* selects the module with index *i* (from 0), whose bus address is *i* + 1. **Note**: 0b0110 addresses the modules with index 1 and 2, at bus addresses 2 and 3
 3. n  : number of bytes to read
 4. nc: number of bytes of the command
 5. cmd: read command to be sent to the module
 
 
 **Note**: The number of bytes replyed by the controller `len` is equal to `n`*N with N the number of modules addressed by the id mask.
+
+**Note**: `len` is one byte, so a reply holds at most 255 bytes, for example 15 modules x 16 bytes. The host library splits longer reads into several requests. A controller asked for more leaves out the modules that do not fit.
 
 <img src="https://svg.wavedrom.com/{signal:[{name:'Tx',wave:'x==|===.|xxxxxxx',data:['r','id','n','nc','cmd']},{name:'Rx',wave:'xxxxxxxxx=|==.|x',data:['ts','len','val']},{node:'..E.F.G..A.BC..D'}],head:{text:'Read command'},edge:['A+B 8bytes','C+D len bytes','E+F 4 bytes','G+A nc bytes']}"/>
 
@@ -29,7 +31,7 @@ Request to read a register from a module attached to the controller.
 ### Write 'w' request
 Request to write a register from a module attached to the controller. There is no response to this command.
 1. 'w': write command
-2. id : A 32-bits mask indicating which module to address. **Note**: 0b0110 address module 1 and 2
+2. id : A 32-bits mask indicating which module to address. Bit *i* selects the module with index *i* (from 0), whose bus address is *i* + 1. **Note**: 0b0110 addresses the modules with index 1 and 2, at bus addresses 2 and 3
 3. n  : number of bytes to write
 4. nc: number of bytes of the command
 5. cmd: write command to be sent to the module
@@ -102,6 +104,24 @@ Request to test the communication with the controller. The expected response is 
     edge: [ 'A+B 8bytes' ]
 }
 ```
+
+### I2C 'i' request
+Request to write 4 bytes to a module over I2C. There is no response to this command. Used to set the LEDs of the modules.
+1. 'i': I2C command
+2. addr: I2C address of the module, equal to its bus address (from 1)
+3. reg: 1 for the first LED, 2 for the second LED. Other values are ignored by the module
+4. r, g, b: colour, 1 byte each
+
+### Stream 'R' request
+Request to read the same register periodically and send the values without further requests. Only the XIAO controller supports it, over WiFi.
+1. 'R': stream command
+2. id : A 32-bits mask, as for 'r'
+3. period: 32-bits period in microseconds
+4. n  : number of bytes to read from each module. 0 stops the stream
+5. nc: number of bytes of the command
+6. cmd: read command to be sent to the module
+
+Each period gives one reply like the one of 'r', or several if the values do not fit in 255 bytes: a reply never splits a module. To stop, all the fields must be sent (11 bytes with nc = 0). Replies already on their way can be told apart from the next answer by sending a mirror request.
 
 ### Version 'v' request
 Request to know the version of the controller.
