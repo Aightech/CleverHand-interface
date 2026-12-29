@@ -8,7 +8,20 @@
 #define READ 0b10000000
 #define WRITE 0b00000000
 #define REG_MASK 0b01111111
-#define NB_ADDRESS_PINS 3
+
+// Address lines A0..A4, by XIAO pin name so that any XIAO works (raw GPIO numbers differ between them).
+// S_XIAO v1.1, jumpers in their default position: 5 lines, up to 31 modules.
+//   JP1 on 2-3 (D6 = IO2):           {D0, D1, D2, D3}
+//   JP2 on 2-3 (D3 = Sync), or v1.0: {D0, D1, D2}
+#ifndef CLVHD_ADDRESS_PINS
+#define CLVHD_ADDRESS_PINS {D0, D1, D2, D3, D6}
+#endif
+
+// SPI clock. 2 MHz is the value used so far; reading 13 ADS1293 at 1 kHz needs more
+// (17 bytes each = 0.88 ms per sample at 2 MHz). Raise it once checked on the full cable.
+#ifndef CLVHD_SPI_HZ
+#define CLVHD_SPI_HZ 2000000
+#endif
 
 //class used to unify the different functions used to interact with the EMG modules
 class ClvHd
@@ -22,8 +35,8 @@ class ClvHd
     begin()
     {
         SPI.begin();
-        SPI.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
-        for(int i = 0; i < NB_ADDRESS_PINS; i++) pinMode(m_addPins[i], OUTPUT);
+        SPI.beginTransaction(SPISettings(CLVHD_SPI_HZ, MSBFIRST, SPI_MODE0));
+        for(unsigned i = 0; i < m_nbAddPins; i++) pinMode(m_addPins[i], OUTPUT);
         selectBrd(0xff);
         pinMode(m_availPin, INPUT_PULLUP);
         pinMode(m_clkPin, OUTPUT); //CLK
@@ -70,7 +83,7 @@ class ClvHd
     void
     selectBrd(uint8_t id)
     {
-        for(unsigned i = 0; i < NB_ADDRESS_PINS; i++)
+        for(unsigned i = 0; i < m_nbAddPins; i++)
             digitalWrite(m_addPins[i], (id >> i) & 1);
     }
 
@@ -120,7 +133,8 @@ class ClvHd
 
     private:
     bool initialized = false;
-    const int m_addPins[NB_ADDRESS_PINS] = {0, 1, 2};
+    static constexpr int m_addPins[] = CLVHD_ADDRESS_PINS;
+    static constexpr unsigned m_nbAddPins = sizeof(m_addPins) / sizeof(m_addPins[0]);
     int m_nbModule = 0;
     int m_availPin = D4;// SDA
     int m_clkPin = D5;// SCL
