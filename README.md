@@ -149,6 +149,14 @@ cmake .. -DBUILD_EXAMPLES=1 -DBUILD_PYTHON=1
 make
 ```
 
+### Tests
+The protocol tests run the real Teensy, Pico and XIAO controller sketches on the computer, with simulated modules, and talk to them with the library. No hardware is needed.
+```bash
+cmake -S . -B build -DBUILD_TESTS=ON -DNO_CONNECTION=0
+cmake --build build -j4
+ctest --test-dir build --output-on-failure
+```
+
 ### Submodules dependencies
 #### libraries
 - [com_client](lib/com_client/README.md) 

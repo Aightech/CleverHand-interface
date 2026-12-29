@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      # NO_CONNECTION=0: keep the pinned libraries instead of updating them
+      - run: cmake -S . -B build -DBUILD_TESTS=ON -DNO_CONNECTION=0
+      - run: cmake --build build -j4
+      - run: ctest --test-dir build -j4 --output-on-failure

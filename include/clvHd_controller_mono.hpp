@@ -65,7 +65,7 @@ class MonoController : public Controller
     }
 
 
-    uint8_t setup()
+    int setup() override
     {return 0;};
 
     static void

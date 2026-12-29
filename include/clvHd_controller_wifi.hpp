@@ -81,12 +81,13 @@ class WifiController : public Controller
     virtual void
     setRGB(int id_module, RGBColor &color)
     {
-        (void)id_module;
-        (void)color;
+        std::vector<uint8_t> msg = rgbRequests(id_module, color);
+        if(!msg.empty())
+            sendCmd(msg.data(), msg.size());
     }
 
-    uint8_t
-    setup()
+    int
+    setup() override
     {
         logln("Setup controller board", true);
         if(m_isStreaming)
@@ -107,6 +108,8 @@ class WifiController : public Controller
     {
         if(m_isStreaming)
             stop_stream();
+        if(size == 0) // nothing to read: only stop
+            return;
         uint8_t msg[10];
         *(uint32_t *)msg = mask_id;
         *(uint32_t *)(msg + 4) = period_us;
@@ -122,15 +125,19 @@ class WifiController : public Controller
     void
     stop_stream()
     {
-        uint8_t msg[6];
-        *(uint32_t *)msg = 0;
-        msg[4] = 0;
-        msg[5] = 0;
-        sendCmd('R');
-        sendCmd(msg, 6);
+        // 'R' | mask_id (4) | period (4) | size = 0 | n_cmd = 0, same length as in stream()
+        uint8_t msg[11] = {'R'};
+        sendCmd(msg, sizeof(msg));
         m_isStreaming = false;
-        // clear all clients dequeued data
-        for(auto &cl : m_clients) serverTCP.clear_fifo(cl->socket);
+        // Frames may still be on their way: drop them all until the answer to a mirror request
+        uint8_t mirror[4] = {'m', 0xC1, 0x5E, 0xED};
+        sendCmd(mirror, sizeof(mirror));
+        uint8_t data[CLVHD_MAX_REPLY];
+        for(auto &cl : m_clients)
+            while(serverTCP.is_available(cl->socket) >= 0) // -1: disconnected
+                if(readFrame(data, nullptr, cl) == 3 &&
+                   std::equal(data, data + 3, mirror + 1))
+                    break;
     };
 
     virtual int
@@ -183,28 +190,25 @@ class WifiController : public Controller
         {
             if(client != nullptr && cl != client)
                 continue; // skip if we are not reading from the right client
-            // logln("Reading from client: " + std::to_string(cl->socket), true);
-            // Read the timestamp and the size of the data (8 bytes + 1 byte)
-            // logln("Reading from client: " + std::to_string(cl->socket), true);
-            serverTCP.is_available(cl->socket); // check if data is available
-            // logln("Data available: " + std::to_string(n_available), true);
-            serverTCP.read_byte(cl->socket, m_buffer, 9,
-                                true); //blocking read
-            // logln("Read " + std::to_string(m_buffer[8]) + " bytes", true);
-            // logln("Read " + std::to_string(m) + " bytes", true);
-            // logln("have to Read " + std::to_string(m_buffer[8]) + " bytes",
-            //       true);
-
-            if(timestamp != nullptr)
-                *timestamp = *(uint64_t *)m_buffer;
-
-            serverTCP.read_byte(cl->socket, buff + n, m_buffer[8],
-                                true); //blocking read
-            if(client != nullptr && cl == client)
-                break; // stop reading if we read from the right client
-            n += m_buffer[8];
+            n += readFrame(buff + n, timestamp, cl);
         }
         return n;
+    }
+
+    /**
+     * @brief readFrame Read one frame (timestamp, size, data) from one client. Blocking.
+     * @return int Number of bytes of data.
+     */
+    int
+    readFrame(uint8_t *buff, uint64_t *timestamp, WifiClient *client)
+    {
+        // Read the timestamp and the size of the data (8 bytes + 1 byte)
+        serverTCP.read_byte(client->socket, m_buffer, 9, true);
+        const uint8_t size = m_buffer[8];
+        if(timestamp != nullptr)
+            *timestamp = *(uint64_t *)m_buffer;
+        serverTCP.read_byte(client->socket, buff, size, true);
+        return size;
     }
 
     static void
@@ -301,18 +305,24 @@ class WifiController : public Controller
                   const void *buff,
                   uint64_t *timestamp = nullptr) override
     {
-        if(!m_isStreaming)
-        { //no need to send the command if we are streaming
-            uint8_t msg[6];
-            *(uint32_t *)msg = mask_id;
-            msg[4] = size;
-            msg[5] = n_cmd;
-            sendCmd('r');
-            sendCmd(msg, 6);
-            sendCmd(cmd, n_cmd);
-        }
-        int n = readReply((uint8_t *)buff, timestamp);
-        // logln("ReadM " + std::to_string(n) + " bytes", true);
+        const std::vector<uint32_t> masks = splitMask(mask_id, size);
+        if(!m_isStreaming) //no need to send the command if we are streaming
+            for(uint32_t mask : masks)
+            {
+                uint8_t msg[6];
+                *(uint32_t *)msg = mask;
+                msg[4] = size;
+                msg[5] = n_cmd;
+                sendCmd('r');
+                sendCmd(msg, 6);
+                sendCmd(cmd, n_cmd);
+            }
+        // One frame per group of modules, also when streaming
+        int n = 0;
+        for(auto &cl : m_clients)
+            for(size_t i = 0; i < masks.size(); i++)
+                n += readFrame((uint8_t *)buff + n, i == 0 ? timestamp : nullptr,
+                               cl);
         return n;
     };
 

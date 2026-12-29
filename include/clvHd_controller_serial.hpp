@@ -54,13 +54,13 @@ class SerialController : public Controller
     virtual void
     setRGB(int id_module, RGBColor &color)
     {
-        uint8_t msg[6] = {'i',          (uint8_t)id_module, 0,
-                          color.red[0], color.green[0],     color.blue[0]};
-        sendCmd(msg, 6);
+        std::vector<uint8_t> msg = rgbRequests(id_module, color);
+        if(!msg.empty())
+            sendCmd(msg.data(), msg.size());
     };
 
-    uint8_t
-    setup()
+    int
+    setup() override
     {
         logln("Setup controller board", true);
         sendCmd('s');
@@ -158,14 +158,23 @@ class SerialController : public Controller
                   const void *buff,
                   uint64_t *timestamp = nullptr) override
     {
-        uint8_t msg[6];
-        *(uint32_t *)msg = mask_id;
-        msg[4] = size;
-        msg[5] = n_cmd;
-        sendCmd('r');
-        sendCmd(msg, 6);
-        sendCmd(cmd, n_cmd);
-        return readReply((uint8_t *)buff, timestamp);
+        int n = 0;
+        for(uint32_t mask : splitMask(mask_id, size))
+        {
+            uint8_t msg[6];
+            *(uint32_t *)msg = mask;
+            msg[4] = size;
+            msg[5] = n_cmd;
+            sendCmd('r');
+            sendCmd(msg, 6);
+            sendCmd(cmd, n_cmd);
+            int r = readReply((uint8_t *)buff + n, timestamp);
+            if(r < 0)
+                return -1;
+            n += r;
+            timestamp = nullptr; // keep the time of the first request
+        }
+        return n;
     };
 
     /**
@@ -200,9 +209,9 @@ class SerialController : public Controller
 
     /**
      * @brief Get the number of modules connected to the controller board.
-     * @return The number of modules connected to the controller board.
+     * @return The number of modules connected to the controller board, -1 if it did not answer.
      */
-    uint8_t
+    int
     getNbModules()
     {
         sendCmd('n'); // Request the number of modules and their types

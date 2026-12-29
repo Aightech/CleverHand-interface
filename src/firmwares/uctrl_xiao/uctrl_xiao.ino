@@ -1,7 +1,10 @@
 #define VERSION_MAJOR 3
-#define VERSION_MINOR 0
+#define VERSION_MINOR 1
 
-#define DEBUG 1
+// Debug text goes to the USB serial port, where it corrupts the binary replies: only for Wi-Fi use
+#ifndef DEBUG
+#define DEBUG 0
+#endif
 #define PRINT(s)         \
     if(DEBUG)            \
     {                    \
@@ -90,7 +93,8 @@ loop()
             int ir = 0;
             for(i = 0; i < clvHd.nbModules(); i++)
             {
-                if(mask_id & ((uint32_t)1 << i)) //check if the i-th bit is set
+                //the size of a reply is one byte: the host splits longer reads
+                if((mask_id & ((uint32_t)1 << i)) && n * (ir + 1) <= 255)
                 {
                     //read n bytes starting from reg address of the module i
                     //and store them in vals_buff (send_buff + 9)
@@ -217,12 +221,20 @@ loop()
         // PRINTLN("Streaming data time: " + String(micros() - stream_tus_prev) + " us");
         stream_tus_prev = micros();
         *timestamp = micros();
+        myStream.setWifi();
         int ir = 0;
         for(i = 0; i < clvHd.nbModules(); i++)
         {
             if(stream_mask_id &
                ((uint32_t)1 << i)) //check if the i-th bit is set
             {
+                //the size of a frame is one byte: send several frames if needed
+                if(stream_n * (ir + 1) > 255)
+                {
+                    *size_buff = stream_n * ir;
+                    myStream.write(send_buff, 9 + (*size_buff));
+                    ir = 0;
+                }
                 //read stream_n bytes starting from reg address of the module i
                 //and store them in vals_buff (send_buff + 9)
                 clvHd.readCmd(stream_n_cmd, stream_cmd, stream_n,
@@ -231,8 +243,6 @@ loop()
             }
         }
         *size_buff = stream_n * ir; //number of bytes read (send_buff + 8)
-        myStream.setWifi();
         myStream.write(send_buff, 9 + (*size_buff));
-        
     }
 }
